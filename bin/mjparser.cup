@@ -1,0 +1,388 @@
+package rs.ac.bg.etf.pp1;
+
+import java_cup.runtime.*;
+import org.apache.log4j.*;
+import rs.ac.bg.etf.pp1.ast.*;
+
+parser code {:
+
+	boolean errorDetected;
+	
+	Logger log = Logger.getLogger(getClass());
+	
+	public void report_fatal_error(String message, Object info) throws java.lang.Exception {
+		done_parsing();
+		report_error(message, info);
+	}
+	
+	public void syntax_error(Symbol cur_token) {
+		report_error("\nSintaksna greska", cur_token);	
+	}
+	
+	public void unrecovered_syntax_error(Symbol cur_token) throws java.lang.Exception {
+		report_fatal_error("Fatalna greska, parsiranje se ne moze nastaviti", cur_token);
+	}
+	
+	public void report_error(String message, Object info) {
+		errorDetected = true;
+		
+		StringBuilder msg = new StringBuilder(message);
+		if (info instanceof Symbol)
+			msg.append(" na liniji ").append(((Symbol)info).left);
+			
+		log.error(msg.toString());
+	}
+
+:}
+
+init with {:
+	errorDetected = false;
+:}
+
+scan with {:
+	Symbol s = this.getScanner().next_token();
+	if (s != null && s.value != null)
+		log.info(s.toString() + " " + s.value.toString());
+	return s;
+:}
+
+terminal PROG, LEFT_BRACE, RIGHT_BRACE, CONST, SEMICOLON, ASSIGN, COMMA,
+		LEFT_BRACKET, RIGHT_BRACKET, ENUM, LEFT_PARENTHESIS, RIGHT_PARENTHESIS,
+		VOID, BREAK, CONTINUE, RETURN, READ, PRINT, IF, ELSE, SWITCH, CASE,
+		COLON, FOR, INCREMENT, DECREMENT, OR, AND, PLUS, MINUS, NEW, DOT, LENGTH,
+		EQUAL, NOT_EQUAL, GREATER, LESSER, GREATER_EQUAL, LESSER_EQUAL, MUL, DIV,
+		PERCENTAGE, TERNARY;
+terminal String IDENT;
+terminal Integer NUMBER, BOOL;
+terminal Character CHARACTER;
+
+nonterminal Program, ConstVarEnumDeclList, MethodDecl,
+			ConstDecl, VarDecl, EnumDecl, EnumName,
+			ConstDec, Constant, ConstDecls, VarDec, VarDecls,
+			EnumDec, EnumDecls, ReturnType, FormPars, VarDeclList,
+			StatementList, FormPar, MoreFormPars, Statement,
+			DesignatorStatement, ElseOpt, ExprOpt,
+			NumConsts, Cases, Case, DesignatorStatementOpt,
+			ConditionOpt, Assignop, ActParsOpt, FormParsOpt,
+			MoreActPars, ForNonTerminal, ActPar, ActParsNonterminal,
+			Relop, Addop, Mulop, ProgramName, CaseNonTerminal, 
+			MethodDeclList, ConditionWithTernary, ConditionWithTernaryOpt,
+			TernaryNonTerminal, ColonNonTerminal, SemicolonCond, SemicolonStat, 
+			ForAfterStatement, ForEnd, ForStart, SwitchNonTerminal, NumberNonTerminal,
+			CaseBegin, OrBegin, AndBegin, OrNonTerminal, AndNonTerminal;
+nonterminal rs.etf.pp1.symboltable.concepts.Struct Factor, Expr, SimpleExpr, Term, TermList, FactorList,
+		Condition, CondTerm, CondFact, Type, ElseNonTerminal, Then, ConditionMore, CondTermMore;
+nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, MethodName, Name, DesignatorMore;
+			
+precedence left ELSE;
+
+Program ::= (Program) PROG ProgramName ConstVarEnumDeclList LEFT_BRACE MethodDeclList RIGHT_BRACE;
+
+ProgramName ::= (ProgramName) IDENT;
+
+ConstVarEnumDeclList ::= (ConstVarEnumDeclList_Const) ConstVarEnumDeclList ConstDecl
+											|
+											(ConstVarEnumDeclList_Var) ConstVarEnumDeclList VarDecl
+											|
+											(ConstVarEnumDeclList_Enum) ConstVarEnumDeclList EnumDecl
+											|
+											(ConstVarEnumDeclList_Epsilon) /* epsilon */
+											;
+
+
+ConstDecl ::= (ConstDecl) CONST Type ConstDec ConstDecls SEMICOLON;
+ConstDec ::= (ConstDec) IDENT ASSIGN Constant;
+Constant ::= (ContantNumber) NUMBER
+			|
+			(ConstantCharacter) CHARACTER
+			|
+			(ConstantBool) BOOL
+			;
+ConstDecls ::= (ConstDeclsList) COMMA ConstDec ConstDecls
+				|
+				(ContDeclsEpsilon) /* epsilon */
+				;
+				
+
+VarDecl ::= (VarDecl) Type VarDec VarDecls SEMICOLON;
+VarDec ::= (VarDecDefault) IDENT
+			|
+			(VarDecArray) IDENT LEFT_BRACKET RIGHT_BRACKET
+			|
+			(VarDecError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :}
+			;
+VarDecls ::= (VarDeclsList) COMMA VarDec VarDecls
+			|
+			(VarDeclsEpsilon) /* epsilon */
+			;
+
+
+EnumDecl ::= (EnumDecl) ENUM EnumName LEFT_BRACE EnumDec EnumDecls RIGHT_BRACE;
+EnumName ::= (EnumName) IDENT;
+EnumDec ::= (EnumDecDefault) IDENT
+			|
+			(EnumDecAssign) IDENT ASSIGN NUMBER
+			;
+EnumDecls ::= (EnumDeclsList) COMMA EnumDec EnumDecls
+				|
+				(EnumDeclsEpsilon) /* epsilon */
+				;
+				
+MethodDeclList ::= (MethodDeclListList) MethodDecl MethodDeclList
+					|
+					(MethodDeclListEpsilon) /* epsilon */
+					;
+
+MethodDecl ::= (MethodDecl) ReturnType MethodName LEFT_PARENTHESIS FormParsOpt RIGHT_PARENTHESIS VarDeclList LEFT_BRACE StatementList RIGHT_BRACE;
+
+MethodName ::= (MethodName) IDENT;
+
+ReturnType ::= (ReturnTypeNoVoid) Type
+				|
+				(ReturnTypeVoid) VOID
+				;
+				
+FormParsOpt ::= (FormParsOptExists) FormPars
+				|
+				(FormParsOptEpsilon) /* epsilon */
+				;
+				
+FormPars ::= (FormPars) FormPar MoreFormPars;
+MoreFormPars ::= (MoreFormParsList) COMMA FormPar MoreFormPars
+				|
+				(MoreFormParsEpsilon) /* epsilon */
+				;
+FormPar ::= (FormParDefault) Type IDENT
+			|
+			(FormParArray) Type IDENT LEFT_BRACKET RIGHT_BRACKET
+			|
+			(FormParError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :}
+			;
+
+VarDeclList ::= (VarDeclListList) VarDecl VarDeclList
+				|
+				(VarDeclOptEpsilon) /* epsilon */
+				;
+				
+StatementList ::= (StatementListList) Statement StatementList
+				|
+				(StatementListEpsilon) /* epsilon */
+				;
+
+
+Type ::= (Type) IDENT;
+
+
+Statement ::= (StatementDesignator) DesignatorStatement SEMICOLON
+			|
+			(StatementIf) IF LEFT_PARENTHESIS ConditionWithTernary Then RIGHT_PARENTHESIS Statement ElseOpt
+			|
+			(StatementBreak) BREAK SEMICOLON
+			|
+			(StatementContinue) CONTINUE SEMICOLON
+			|
+			(StatementReturn) RETURN SEMICOLON
+			|
+			(StatementReturnWithExpr) RETURN Expr SEMICOLON
+			|
+			(StatementRead) READ LEFT_PARENTHESIS Designator RIGHT_PARENTHESIS SEMICOLON
+			|
+			(StatementPrint) PRINT LEFT_PARENTHESIS Expr NumConsts RIGHT_PARENTHESIS SEMICOLON
+			|
+			(StatementSwitch) SwitchNonTerminal LEFT_PARENTHESIS Expr RIGHT_PARENTHESIS LEFT_BRACE Cases RIGHT_BRACE
+			|
+			(StatementFor) ForNonTerminal LEFT_PARENTHESIS DesignatorStatementOpt SemicolonCond ConditionWithTernaryOpt SemicolonStat DesignatorStatementOpt ForAfterStatement RIGHT_PARENTHESIS ForStart Statement ForEnd
+			|
+			(StatementStatement) LEFT_BRACE StatementList RIGHT_BRACE
+			;
+			
+Then ::= (Then) /* epsilon */;
+
+SwitchNonTerminal ::= (SwitchNonTerminal) SWITCH;
+			
+ForNonTerminal ::= (ForNonTerminal) FOR;
+SemicolonCond ::= (SemicolonCond) SEMICOLON;
+SemicolonStat ::= (SemicolonStat) SEMICOLON;
+ForAfterStatement ::= (ForAfterStatement) /* epsilon */;
+ForStart ::= (ForStart)  /* epsilon */;
+ForEnd ::= (ForEnd)  /* epsilon */;
+			
+ElseOpt ::= (ElseOptExist) ElseNonTerminal Statement
+			|
+			(ElseOptEpsilon) /* epsilon */
+			;
+	
+ElseNonTerminal ::= (ElseNonTerminal) ELSE;
+			
+ExprOpt ::= (ExprOptExist) Expr
+			|
+			(ExprOptEpsilon) /* epsilon */
+			;
+		
+NumConsts ::= (NumConstsExist) COMMA NUMBER
+			|
+			(NumConstsEpsilon) /* epsilon */
+			;
+			
+Cases ::= (CasesList) Case Cases
+		|
+		(CasesEpsilon) /* epsilon */
+		; 
+Case ::= (Case) CaseNonTerminal NumberNonTerminal COLON CaseBegin StatementList;
+CaseNonTerminal ::= (CaseNonTerminal) CASE;
+NumberNonTerminal ::= (NumberNonTerminal) NUMBER;
+CaseBegin ::= (CaseBegin) /* epsilon */;
+
+DesignatorStatementOpt ::= (DesignatorStatementOptExists) DesignatorStatement
+							|
+							(DesignatorStatementOptEpsilon) /* epsilon */
+							;
+ConditionWithTernaryOpt ::= (ConditionWithTernaryOptExists) ConditionWithTernary
+				|
+				(ConditionWithTernaryOptEpsilon) /* epsilon */
+				;
+			
+ConditionWithTernary ::= (ConditionWithTernaryDefault) Condition
+						|
+						(ConditionWithTernaryTernary) Condition TernaryNonTerminal Expr ColonNonTerminal Expr
+						|
+						(ConditionWithternaryError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :}
+						;
+
+TernaryNonTerminal ::= (TernaryNonTerminal) TERNARY;
+ColonNonTerminal ::= (ColonNonTerminal) COLON;
+
+		
+DesignatorStatement ::= (DesignatorStatementAssign) Designator Assignop Expr
+					|
+					(DesignatorStatementFun) Designator LEFT_PARENTHESIS ActParsOpt RIGHT_PARENTHESIS
+					|
+					(DesignatorStatementInc) Designator INCREMENT
+					|
+					(DesignatorStatementDec) Designator DECREMENT
+					|
+					(DesignatorStatementError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :}
+					;
+ActParsOpt ::= (ActParsOptExists) ActParsNonterminal ActPar MoreActPars
+				|
+				(ActParsOptEpsilon) ActParsNonterminal
+				;
+				
+ActParsNonterminal ::= (ActParsNonterminal) /* epsilon */;
+ActPar ::= (ActPar) Expr;
+
+MoreActPars ::= (MoreActParsList) COMMA ActPar MoreActPars
+				|
+				(MoreActParsEpsilon) /* epsilon */
+				;
+				
+Condition ::= (ConditionList) CondTerm OrBegin ConditionMore;
+ConditionMore ::= (ConditionMoreExists) OrNonTerminal CondTerm ConditionMore
+				|
+				(ConditionMoreEpsilon) /* epsilon */
+				;
+OrNonTerminal ::= (OrNonTerminal) OR;
+					
+
+CondTerm ::= (CondTermList) CondFact AndBegin CondTermMore;
+CondTermMore ::= (CondTermMoreExists) AndNonTerminal CondFact CondTermMore
+				|
+				(CondTermMoreEpsilon) /* epsilon */
+				;
+AndNonTerminal ::= (AndNonTerminal) AND;
+
+OrBegin ::= (OrBegin) /* epsilon */;
+AndBegin ::= (AndBegin) /* epsilon */;
+
+					
+CondFact ::= (CondFactRelop) SimpleExpr Relop SimpleExpr
+			|
+			(CondFactSimple) SimpleExpr
+			;
+				
+SimpleExpr ::= (SimpleExprNonMinus) TermList;
+
+
+Expr ::= (ExprDefault) SimpleExpr
+		|
+		(ExprTermary) Condition TernaryNonTerminal Expr ColonNonTerminal Expr
+		;
+		
+TermList ::= (TermListAdd) TermList Addop Term
+			|
+			(TermListTerm) Term
+			|
+			(TermListMinus) MINUS Term
+			;
+
+
+Term ::= (Term) FactorList;
+FactorList ::= (FactorListMul) FactorList Mulop Factor
+				|
+				(FactorListFactor) Factor
+				;
+				
+				
+Factor ::= (FactorDesignator) Designator
+			|
+			(FactorMeth) Designator LEFT_PARENTHESIS ActParsOpt RIGHT_PARENTHESIS
+			|
+			(FactorNumber) NUMBER
+			|
+			(FactorCharacter) CHARACTER
+			|
+			(FactorBool) BOOL
+			|
+			(FactorNew) NEW Type LEFT_BRACKET Expr RIGHT_BRACKET
+			|
+			(FactorExpr) LEFT_PARENTHESIS Expr RIGHT_PARENTHESIS
+			;
+
+
+Designator ::= (DesignatorDefault) IDENT
+				|
+				(DesignatorOther) Name DesignatorMore
+				;
+
+				
+DesignatorMore ::= (DesignatorArray) LEFT_BRACKET Expr RIGHT_BRACKET
+					|
+					(DesignatorEnum) DOT IDENT
+					|
+					(DesignatorLength) DOT LENGTH
+					;
+
+Name ::= (Name) IDENT;
+				
+				
+Assignop ::= (Assignop) ASSIGN;
+
+
+Relop ::= (RelopEqual) EQUAL
+		|
+		(RelopNotEqual) NOT_EQUAL
+		|
+		(RelopGreater) GREATER
+		|
+		(RelopGreaterEqual) GREATER_EQUAL
+		|
+		(RelopLesser) LESSER
+		|
+		(RelopLesserEqual) LESSER_EQUAL
+		;
+		
+		
+Addop ::= (AddopPlus) PLUS
+		|
+		(AddopMinus) MINUS
+		;
+		
+		
+Mulop ::= (MulopMul) MUL
+		|
+		(MulopDiv) DIV
+		|
+		(MulopPerctentage) PERCENTAGE
+		;
+
+	

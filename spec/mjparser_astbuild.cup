@@ -1,0 +1,445 @@
+package rs.ac.bg.etf.pp1;
+
+import java_cup.runtime.*;
+import org.apache.log4j.*;
+import rs.ac.bg.etf.pp1.ast.*;
+
+parser code {:
+
+	boolean errorDetected;
+	
+	Logger log = Logger.getLogger(getClass());
+	
+	public void report_fatal_error(String message, Object info) throws java.lang.Exception {
+		done_parsing();
+		report_error(message, info);
+	}
+	
+	public void syntax_error(Symbol cur_token) {
+		report_error("\nSintaksna greska", cur_token);	
+	}
+	
+	public void unrecovered_syntax_error(Symbol cur_token) throws java.lang.Exception {
+		report_fatal_error("Fatalna greska, parsiranje se ne moze nastaviti", cur_token);
+	}
+	
+	public void report_error(String message, Object info) {
+		errorDetected = true;
+		
+		StringBuilder msg = new StringBuilder(message);
+		if (info instanceof Symbol)
+			msg.append(" na liniji ").append(((Symbol)info).left);
+			
+		log.error(msg.toString());
+	}
+
+:}
+
+init with {:
+	errorDetected = false;
+:}
+
+scan with {:
+	Symbol s = this.getScanner().next_token();
+	if (s != null && s.value != null)
+		log.info(s.toString() + " " + s.value.toString());
+	return s;
+:}
+
+terminal PROG, LEFT_BRACE, RIGHT_BRACE, CONST, SEMICOLON, ASSIGN, COMMA,
+		LEFT_BRACKET, RIGHT_BRACKET, ENUM, LEFT_PARENTHESIS, RIGHT_PARENTHESIS,
+		VOID, BREAK, CONTINUE, RETURN, READ, PRINT, IF, ELSE, SWITCH, CASE,
+		COLON, FOR, INCREMENT, DECREMENT, OR, AND, PLUS, MINUS, NEW, DOT, LENGTH,
+		EQUAL, NOT_EQUAL, GREATER, LESSER, GREATER_EQUAL, LESSER_EQUAL, MUL, DIV,
+		PERCENTAGE, TERNARY;
+terminal String IDENT;
+terminal Integer NUMBER, BOOL;
+terminal Character CHARACTER;
+
+nonterminal Program Program;
+nonterminal ConstVarEnumDeclList ConstVarEnumDeclList;
+nonterminal MethodDecl MethodDecl;
+nonterminal
+			ConstDecl ConstDecl;
+nonterminal VarDecl VarDecl;
+nonterminal EnumDecl EnumDecl;
+nonterminal EnumName EnumName;
+nonterminal
+			ConstDec ConstDec;
+nonterminal Constant Constant;
+nonterminal ConstDecls ConstDecls;
+nonterminal VarDec VarDec;
+nonterminal VarDecls VarDecls;
+nonterminal
+			EnumDec EnumDec;
+nonterminal EnumDecls EnumDecls;
+nonterminal ReturnType ReturnType;
+nonterminal FormPars FormPars;
+nonterminal VarDeclList VarDeclList;
+nonterminal
+			StatementList StatementList;
+nonterminal FormPar FormPar;
+nonterminal MoreFormPars MoreFormPars;
+nonterminal Statement Statement;
+nonterminal
+			DesignatorStatement DesignatorStatement;
+nonterminal ElseOpt ElseOpt;
+nonterminal ExprOpt ExprOpt;
+nonterminal
+			NumConsts NumConsts;
+nonterminal Cases Cases;
+nonterminal Case Case;
+nonterminal DesignatorStatementOpt DesignatorStatementOpt;
+nonterminal
+			ConditionOpt ConditionOpt;
+nonterminal Assignop Assignop;
+nonterminal ActParsOpt ActParsOpt;
+nonterminal FormParsOpt FormParsOpt;
+nonterminal
+			MoreActPars MoreActPars;
+nonterminal ForNonTerminal ForNonTerminal;
+nonterminal ActPar ActPar;
+nonterminal ActParsNonterminal ActParsNonterminal;
+nonterminal
+			Relop Relop;
+nonterminal Addop Addop;
+nonterminal Mulop Mulop;
+nonterminal ProgramName ProgramName;
+nonterminal CaseNonTerminal CaseNonTerminal;
+nonterminal 
+			MethodDeclList MethodDeclList;
+nonterminal ConditionWithTernary ConditionWithTernary;
+nonterminal ConditionWithTernaryOpt ConditionWithTernaryOpt;
+nonterminal
+			TernaryNonTerminal TernaryNonTerminal;
+nonterminal ColonNonTerminal ColonNonTerminal;
+nonterminal SemicolonCond SemicolonCond;
+nonterminal SemicolonStat SemicolonStat;
+nonterminal 
+			ForAfterStatement ForAfterStatement;
+nonterminal ForEnd ForEnd;
+nonterminal ForStart ForStart;
+nonterminal SwitchNonTerminal SwitchNonTerminal;
+nonterminal NumberNonTerminal NumberNonTerminal;
+nonterminal
+			CaseBegin CaseBegin;
+nonterminal OrBegin OrBegin;
+nonterminal AndBegin AndBegin;
+nonterminal OrNonTerminal OrNonTerminal;
+nonterminal AndNonTerminal AndNonTerminal;
+nonterminal rs.etf.pp1.symboltable.concepts.Struct Factor, Expr, SimpleExpr, Term, TermList, FactorList,
+		Condition, CondTerm, CondFact, Type, ElseNonTerminal, Then, ConditionMore, CondTermMore;
+nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, MethodName, Name, DesignatorMore;
+			
+precedence left ELSE;
+
+Program ::= (Program) PROG ProgramName:P1 ConstVarEnumDeclList:C2 LEFT_BRACE MethodDeclList:M3 RIGHT_BRACE {: RESULT=new Program(P1, C2, M3); RESULT.setLine(P1left); :};
+
+ProgramName ::= (ProgramName) IDENT:I1 {: RESULT=new ProgramName(I1); RESULT.setLine(I1left); :};
+
+ConstVarEnumDeclList ::= (ConstVarEnumDeclList_Const) ConstVarEnumDeclList:C1 ConstDecl:C2 {: RESULT=new ConstVarEnumDeclList_Const(C1, C2); RESULT.setLine(C1left); :}
+											|
+											(ConstVarEnumDeclList_Var) ConstVarEnumDeclList:C1 VarDecl:V2 {: RESULT=new ConstVarEnumDeclList_Var(C1, V2); RESULT.setLine(C1left); :}
+											|
+											(ConstVarEnumDeclList_Enum) ConstVarEnumDeclList:C1 EnumDecl:E2 {: RESULT=new ConstVarEnumDeclList_Enum(C1, E2); RESULT.setLine(C1left); :}
+											|
+											(ConstVarEnumDeclList_Epsilon) {: RESULT=new ConstVarEnumDeclList_Epsilon(); :} /* epsilon */
+											;
+
+
+ConstDecl ::= (ConstDecl) CONST Type:T1 ConstDec:C2 ConstDecls:C3 SEMICOLON {: RESULT=new ConstDecl(T1, C2, C3); RESULT.setLine(T1left); :};
+ConstDec ::= (ConstDec) IDENT:I1 ASSIGN Constant:C2 {: RESULT=new ConstDec(I1, C2); RESULT.setLine(I1left); :};
+Constant ::= (ContantNumber) NUMBER:N1 {: RESULT=new ContantNumber(N1); RESULT.setLine(N1left); :}
+			|
+			(ConstantCharacter) CHARACTER:C1 {: RESULT=new ConstantCharacter(C1); RESULT.setLine(C1left); :}
+			|
+			(ConstantBool) BOOL:B1 {: RESULT=new ConstantBool(B1); RESULT.setLine(B1left); :}
+			;
+ConstDecls ::= (ConstDeclsList) COMMA ConstDec:C1 ConstDecls:C2 {: RESULT=new ConstDeclsList(C1, C2); RESULT.setLine(C1left); :}
+				|
+				(ContDeclsEpsilon) {: RESULT=new ContDeclsEpsilon(); :} /* epsilon */
+				;
+				
+
+VarDecl ::= (VarDecl) Type:T1 VarDec:V2 VarDecls:V3 SEMICOLON {: RESULT=new VarDecl(T1, V2, V3); RESULT.setLine(T1left); :};
+VarDec ::= (VarDecDefault) IDENT:I1 {: RESULT=new VarDecDefault(I1); RESULT.setLine(I1left); :}
+			|
+			(VarDecArray) IDENT:I1 LEFT_BRACKET RIGHT_BRACKET {: RESULT=new VarDecArray(I1); RESULT.setLine(I1left); :}
+			|
+			(VarDecError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :} {: RESULT=new VarDecError(); :}
+			;
+VarDecls ::= (VarDeclsList) COMMA VarDec:V1 VarDecls:V2 {: RESULT=new VarDeclsList(V1, V2); RESULT.setLine(V1left); :}
+			|
+			(VarDeclsEpsilon) {: RESULT=new VarDeclsEpsilon(); :} /* epsilon */
+			;
+
+
+EnumDecl ::= (EnumDecl) ENUM EnumName:E1 LEFT_BRACE EnumDec:E2 EnumDecls:E3 RIGHT_BRACE {: RESULT=new EnumDecl(E1, E2, E3); RESULT.setLine(E1left); :};
+EnumName ::= (EnumName) IDENT:I1 {: RESULT=new EnumName(I1); RESULT.setLine(I1left); :};
+EnumDec ::= (EnumDecDefault) IDENT:I1 {: RESULT=new EnumDecDefault(I1); RESULT.setLine(I1left); :}
+			|
+			(EnumDecAssign) IDENT:I1 ASSIGN NUMBER:N2 {: RESULT=new EnumDecAssign(I1, N2); RESULT.setLine(I1left); :}
+			;
+EnumDecls ::= (EnumDeclsList) COMMA EnumDec:E1 EnumDecls:E2 {: RESULT=new EnumDeclsList(E1, E2); RESULT.setLine(E1left); :}
+				|
+				(EnumDeclsEpsilon) {: RESULT=new EnumDeclsEpsilon(); :} /* epsilon */
+				;
+				
+MethodDeclList ::= (MethodDeclListList) MethodDecl:M1 MethodDeclList:M2 {: RESULT=new MethodDeclListList(M1, M2); RESULT.setLine(M1left); :}
+					|
+					(MethodDeclListEpsilon) {: RESULT=new MethodDeclListEpsilon(); :} /* epsilon */
+					;
+
+MethodDecl ::= (MethodDecl) ReturnType:R1 MethodName:M2 LEFT_PARENTHESIS FormParsOpt:F3 RIGHT_PARENTHESIS VarDeclList:V4 LEFT_BRACE StatementList:S5 RIGHT_BRACE {: RESULT=new MethodDecl(R1, M2, F3, V4, S5); RESULT.setLine(R1left); :};
+
+MethodName ::= (MethodName) IDENT:I1 {: RESULT=new MethodName(I1); RESULT.setLine(I1left); :};
+
+ReturnType ::= (ReturnTypeNoVoid) Type:T1 {: RESULT=new ReturnTypeNoVoid(T1); RESULT.setLine(T1left); :}
+				|
+				(ReturnTypeVoid) VOID {: RESULT=new ReturnTypeVoid(); :}
+				;
+				
+FormParsOpt ::= (FormParsOptExists) FormPars:F1 {: RESULT=new FormParsOptExists(F1); RESULT.setLine(F1left); :}
+				|
+				(FormParsOptEpsilon) {: RESULT=new FormParsOptEpsilon(); :} /* epsilon */
+				;
+				
+FormPars ::= (FormPars) FormPar:F1 MoreFormPars:M2 {: RESULT=new FormPars(F1, M2); RESULT.setLine(F1left); :};
+MoreFormPars ::= (MoreFormParsList) COMMA FormPar:F1 MoreFormPars:M2 {: RESULT=new MoreFormParsList(F1, M2); RESULT.setLine(F1left); :}
+				|
+				(MoreFormParsEpsilon) {: RESULT=new MoreFormParsEpsilon(); :} /* epsilon */
+				;
+FormPar ::= (FormParDefault) Type:T1 IDENT:I2 {: RESULT=new FormParDefault(T1, I2); RESULT.setLine(T1left); :}
+			|
+			(FormParArray) Type:T1 IDENT:I2 LEFT_BRACKET RIGHT_BRACKET {: RESULT=new FormParArray(T1, I2); RESULT.setLine(T1left); :}
+			|
+			(FormParError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :} {: RESULT=new FormParError(); :}
+			;
+
+VarDeclList ::= (VarDeclListList) VarDecl:V1 VarDeclList:V2 {: RESULT=new VarDeclListList(V1, V2); RESULT.setLine(V1left); :}
+				|
+				(VarDeclOptEpsilon) {: RESULT=new VarDeclOptEpsilon(); :} /* epsilon */
+				;
+				
+StatementList ::= (StatementListList) Statement:S1 StatementList:S2 {: RESULT=new StatementListList(S1, S2); RESULT.setLine(S1left); :}
+				|
+				(StatementListEpsilon) {: RESULT=new StatementListEpsilon(); :} /* epsilon */
+				;
+
+
+Type ::= (Type) IDENT:I1 {: RESULT=new Type(I1); RESULT.setLine(I1left); :};
+
+
+Statement ::= (StatementDesignator) DesignatorStatement:D1 SEMICOLON {: RESULT=new StatementDesignator(D1); RESULT.setLine(D1left); :}
+			|
+			(StatementIf) IF LEFT_PARENTHESIS ConditionWithTernary:C1 Then:T2 RIGHT_PARENTHESIS Statement:S3 ElseOpt:E4 {: RESULT=new StatementIf(C1, T2, S3, E4); RESULT.setLine(C1left); :}
+			|
+			(StatementBreak) BREAK SEMICOLON {: RESULT=new StatementBreak(); :}
+			|
+			(StatementContinue) CONTINUE SEMICOLON {: RESULT=new StatementContinue(); :}
+			|
+			(StatementReturn) RETURN SEMICOLON {: RESULT=new StatementReturn(); :}
+			|
+			(StatementReturnWithExpr) RETURN Expr:E1 SEMICOLON {: RESULT=new StatementReturnWithExpr(E1); RESULT.setLine(E1left); :}
+			|
+			(StatementRead) READ LEFT_PARENTHESIS Designator:D1 RIGHT_PARENTHESIS SEMICOLON {: RESULT=new StatementRead(D1); RESULT.setLine(D1left); :}
+			|
+			(StatementPrint) PRINT LEFT_PARENTHESIS Expr:E1 NumConsts:N2 RIGHT_PARENTHESIS SEMICOLON {: RESULT=new StatementPrint(E1, N2); RESULT.setLine(E1left); :}
+			|
+			(StatementSwitch) SwitchNonTerminal:S1 LEFT_PARENTHESIS Expr:E2 RIGHT_PARENTHESIS LEFT_BRACE Cases:C3 RIGHT_BRACE {: RESULT=new StatementSwitch(S1, E2, C3); RESULT.setLine(S1left); :}
+			|
+			(StatementFor) ForNonTerminal:F1 LEFT_PARENTHESIS DesignatorStatementOpt:D2 SemicolonCond:S3 ConditionWithTernaryOpt:C4 SemicolonStat:S5 DesignatorStatementOpt:D6 ForAfterStatement:F7 RIGHT_PARENTHESIS ForStart:F8 Statement:S9 ForEnd:F10 {: RESULT=new StatementFor(F1, D2, S3, C4, S5, D6, F7, F8, S9, F10); RESULT.setLine(F1left); :}
+			|
+			(StatementStatement) LEFT_BRACE StatementList:S1 RIGHT_BRACE {: RESULT=new StatementStatement(S1); RESULT.setLine(S1left); :}
+			;
+			
+Then ::= (Then) {: RESULT=new Then(); :} /* epsilon */;
+
+SwitchNonTerminal ::= (SwitchNonTerminal) SWITCH {: RESULT=new SwitchNonTerminal(); :};
+			
+ForNonTerminal ::= (ForNonTerminal) FOR {: RESULT=new ForNonTerminal(); :};
+SemicolonCond ::= (SemicolonCond) SEMICOLON {: RESULT=new SemicolonCond(); :};
+SemicolonStat ::= (SemicolonStat) SEMICOLON {: RESULT=new SemicolonStat(); :};
+ForAfterStatement ::= (ForAfterStatement) {: RESULT=new ForAfterStatement(); :} /* epsilon */;
+ForStart ::= (ForStart) {: RESULT=new ForStart(); :}  /* epsilon */;
+ForEnd ::= (ForEnd) {: RESULT=new ForEnd(); :}  /* epsilon */;
+			
+ElseOpt ::= (ElseOptExist) ElseNonTerminal:E1 Statement:S2 {: RESULT=new ElseOptExist(E1, S2); RESULT.setLine(E1left); :}
+			|
+			(ElseOptEpsilon) {: RESULT=new ElseOptEpsilon(); :} /* epsilon */
+			;
+	
+ElseNonTerminal ::= (ElseNonTerminal) ELSE {: RESULT=new ElseNonTerminal(); :};
+			
+ExprOpt ::= (ExprOptExist) Expr:E1 {: RESULT=new ExprOptExist(E1); RESULT.setLine(E1left); :}
+			|
+			(ExprOptEpsilon) {: RESULT=new ExprOptEpsilon(); :} /* epsilon */
+			;
+		
+NumConsts ::= (NumConstsExist) COMMA NUMBER:N1 {: RESULT=new NumConstsExist(N1); RESULT.setLine(N1left); :}
+			|
+			(NumConstsEpsilon) {: RESULT=new NumConstsEpsilon(); :} /* epsilon */
+			;
+			
+Cases ::= (CasesList) Case:C1 Cases:C2 {: RESULT=new CasesList(C1, C2); RESULT.setLine(C1left); :}
+		|
+		(CasesEpsilon) {: RESULT=new CasesEpsilon(); :} /* epsilon */
+		; 
+Case ::= (Case) CaseNonTerminal:C1 NumberNonTerminal:N2 COLON CaseBegin:C3 StatementList:S4 {: RESULT=new Case(C1, N2, C3, S4); RESULT.setLine(C1left); :};
+CaseNonTerminal ::= (CaseNonTerminal) CASE {: RESULT=new CaseNonTerminal(); :};
+NumberNonTerminal ::= (NumberNonTerminal) NUMBER:N1 {: RESULT=new NumberNonTerminal(N1); RESULT.setLine(N1left); :};
+CaseBegin ::= (CaseBegin) {: RESULT=new CaseBegin(); :} /* epsilon */;
+
+DesignatorStatementOpt ::= (DesignatorStatementOptExists) DesignatorStatement:D1 {: RESULT=new DesignatorStatementOptExists(D1); RESULT.setLine(D1left); :}
+							|
+							(DesignatorStatementOptEpsilon) {: RESULT=new DesignatorStatementOptEpsilon(); :} /* epsilon */
+							;
+ConditionWithTernaryOpt ::= (ConditionWithTernaryOptExists) ConditionWithTernary:C1 {: RESULT=new ConditionWithTernaryOptExists(C1); RESULT.setLine(C1left); :}
+				|
+				(ConditionWithTernaryOptEpsilon) {: RESULT=new ConditionWithTernaryOptEpsilon(); :} /* epsilon */
+				;
+			
+ConditionWithTernary ::= (ConditionWithTernaryDefault) Condition:C1 {: RESULT=new ConditionWithTernaryDefault(C1); RESULT.setLine(C1left); :}
+						|
+						(ConditionWithTernaryTernary) Condition:C1 TernaryNonTerminal:T2 Expr:E3 ColonNonTerminal:C4 Expr:E5 {: RESULT=new ConditionWithTernaryTernary(C1, T2, E3, C4, E5); RESULT.setLine(C1left); :}
+						|
+						(ConditionWithternaryError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :} {: RESULT=new ConditionWithternaryError(); :}
+						;
+
+TernaryNonTerminal ::= (TernaryNonTerminal) TERNARY {: RESULT=new TernaryNonTerminal(); :};
+ColonNonTerminal ::= (ColonNonTerminal) COLON {: RESULT=new ColonNonTerminal(); :};
+
+		
+DesignatorStatement ::= (DesignatorStatementAssign) Designator:D1 Assignop:A2 Expr:E3 {: RESULT=new DesignatorStatementAssign(D1, A2, E3); RESULT.setLine(D1left); :}
+					|
+					(DesignatorStatementFun) Designator:D1 LEFT_PARENTHESIS ActParsOpt:A2 RIGHT_PARENTHESIS {: RESULT=new DesignatorStatementFun(D1, A2); RESULT.setLine(D1left); :}
+					|
+					(DesignatorStatementInc) Designator:D1 INCREMENT {: RESULT=new DesignatorStatementInc(D1); RESULT.setLine(D1left); :}
+					|
+					(DesignatorStatementDec) Designator:D1 DECREMENT {: RESULT=new DesignatorStatementDec(D1); RESULT.setLine(D1left); :}
+					|
+					(DesignatorStatementError) error:err {: parser.report_error("OPORAVAK OD GRESKE na liniji: " + errleft, null); :} {: RESULT=new DesignatorStatementError(); :}
+					;
+ActParsOpt ::= (ActParsOptExists) ActParsNonterminal:A1 ActPar:A2 MoreActPars:M3 {: RESULT=new ActParsOptExists(A1, A2, M3); RESULT.setLine(A1left); :}
+				|
+				(ActParsOptEpsilon) ActParsNonterminal:A1 {: RESULT=new ActParsOptEpsilon(A1); RESULT.setLine(A1left); :}
+				;
+				
+ActParsNonterminal ::= (ActParsNonterminal) {: RESULT=new ActParsNonterminal(); :} /* epsilon */;
+ActPar ::= (ActPar) Expr:E1 {: RESULT=new ActPar(E1); RESULT.setLine(E1left); :};
+
+MoreActPars ::= (MoreActParsList) COMMA ActPar:A1 MoreActPars:M2 {: RESULT=new MoreActParsList(A1, M2); RESULT.setLine(A1left); :}
+				|
+				(MoreActParsEpsilon) {: RESULT=new MoreActParsEpsilon(); :} /* epsilon */
+				;
+				
+Condition ::= (ConditionList) CondTerm:C1 OrBegin:O2 ConditionMore:C3 {: RESULT=new ConditionList(C1, O2, C3); RESULT.setLine(C1left); :};
+ConditionMore ::= (ConditionMoreExists) OrNonTerminal:O1 CondTerm:C2 ConditionMore:C3 {: RESULT=new ConditionMoreExists(O1, C2, C3); RESULT.setLine(O1left); :}
+				|
+				(ConditionMoreEpsilon) {: RESULT=new ConditionMoreEpsilon(); :} /* epsilon */
+				;
+OrNonTerminal ::= (OrNonTerminal) OR {: RESULT=new OrNonTerminal(); :};
+					
+
+CondTerm ::= (CondTermList) CondFact:C1 AndBegin:A2 CondTermMore:C3 {: RESULT=new CondTermList(C1, A2, C3); RESULT.setLine(C1left); :};
+CondTermMore ::= (CondTermMoreExists) AndNonTerminal:A1 CondFact:C2 CondTermMore:C3 {: RESULT=new CondTermMoreExists(A1, C2, C3); RESULT.setLine(A1left); :}
+				|
+				(CondTermMoreEpsilon) {: RESULT=new CondTermMoreEpsilon(); :} /* epsilon */
+				;
+AndNonTerminal ::= (AndNonTerminal) AND {: RESULT=new AndNonTerminal(); :};
+
+OrBegin ::= (OrBegin) {: RESULT=new OrBegin(); :} /* epsilon */;
+AndBegin ::= (AndBegin) {: RESULT=new AndBegin(); :} /* epsilon */;
+
+					
+CondFact ::= (CondFactRelop) SimpleExpr:S1 Relop:R2 SimpleExpr:S3 {: RESULT=new CondFactRelop(S1, R2, S3); RESULT.setLine(S1left); :}
+			|
+			(CondFactSimple) SimpleExpr:S1 {: RESULT=new CondFactSimple(S1); RESULT.setLine(S1left); :}
+			;
+				
+SimpleExpr ::= (SimpleExprNonMinus) TermList:T1 {: RESULT=new SimpleExprNonMinus(T1); RESULT.setLine(T1left); :};
+
+
+Expr ::= (ExprDefault) SimpleExpr:S1 {: RESULT=new ExprDefault(S1); RESULT.setLine(S1left); :}
+		|
+		(ExprTermary) Condition:C1 TernaryNonTerminal:T2 Expr:E3 ColonNonTerminal:C4 Expr:E5 {: RESULT=new ExprTermary(C1, T2, E3, C4, E5); RESULT.setLine(C1left); :}
+		;
+		
+TermList ::= (TermListAdd) TermList:T1 Addop:A2 Term:T3 {: RESULT=new TermListAdd(T1, A2, T3); RESULT.setLine(T1left); :}
+			|
+			(TermListTerm) Term:T1 {: RESULT=new TermListTerm(T1); RESULT.setLine(T1left); :}
+			|
+			(TermListMinus) MINUS Term:T1 {: RESULT=new TermListMinus(T1); RESULT.setLine(T1left); :}
+			;
+
+
+Term ::= (Term) FactorList:F1 {: RESULT=new Term(F1); RESULT.setLine(F1left); :};
+FactorList ::= (FactorListMul) FactorList:F1 Mulop:M2 Factor:F3 {: RESULT=new FactorListMul(F1, M2, F3); RESULT.setLine(F1left); :}
+				|
+				(FactorListFactor) Factor:F1 {: RESULT=new FactorListFactor(F1); RESULT.setLine(F1left); :}
+				;
+				
+				
+Factor ::= (FactorDesignator) Designator:D1 {: RESULT=new FactorDesignator(D1); RESULT.setLine(D1left); :}
+			|
+			(FactorMeth) Designator:D1 LEFT_PARENTHESIS ActParsOpt:A2 RIGHT_PARENTHESIS {: RESULT=new FactorMeth(D1, A2); RESULT.setLine(D1left); :}
+			|
+			(FactorNumber) NUMBER:N1 {: RESULT=new FactorNumber(N1); RESULT.setLine(N1left); :}
+			|
+			(FactorCharacter) CHARACTER:C1 {: RESULT=new FactorCharacter(C1); RESULT.setLine(C1left); :}
+			|
+			(FactorBool) BOOL:B1 {: RESULT=new FactorBool(B1); RESULT.setLine(B1left); :}
+			|
+			(FactorNew) NEW Type:T1 LEFT_BRACKET Expr:E2 RIGHT_BRACKET {: RESULT=new FactorNew(T1, E2); RESULT.setLine(T1left); :}
+			|
+			(FactorExpr) LEFT_PARENTHESIS Expr:E1 RIGHT_PARENTHESIS {: RESULT=new FactorExpr(E1); RESULT.setLine(E1left); :}
+			;
+
+
+Designator ::= (DesignatorDefault) IDENT:I1 {: RESULT=new DesignatorDefault(I1); RESULT.setLine(I1left); :}
+				|
+				(DesignatorOther) Name:N1 DesignatorMore:D2 {: RESULT=new DesignatorOther(N1, D2); RESULT.setLine(N1left); :}
+				;
+
+				
+DesignatorMore ::= (DesignatorArray) LEFT_BRACKET Expr:E1 RIGHT_BRACKET {: RESULT=new DesignatorArray(E1); RESULT.setLine(E1left); :}
+					|
+					(DesignatorEnum) DOT IDENT:I1 {: RESULT=new DesignatorEnum(I1); RESULT.setLine(I1left); :}
+					|
+					(DesignatorLength) DOT LENGTH {: RESULT=new DesignatorLength(); :}
+					;
+
+Name ::= (Name) IDENT:I1 {: RESULT=new Name(I1); RESULT.setLine(I1left); :};
+				
+				
+Assignop ::= (Assignop) ASSIGN {: RESULT=new Assignop(); :};
+
+
+Relop ::= (RelopEqual) EQUAL {: RESULT=new RelopEqual(); :}
+		|
+		(RelopNotEqual) NOT_EQUAL {: RESULT=new RelopNotEqual(); :}
+		|
+		(RelopGreater) GREATER {: RESULT=new RelopGreater(); :}
+		|
+		(RelopGreaterEqual) GREATER_EQUAL {: RESULT=new RelopGreaterEqual(); :}
+		|
+		(RelopLesser) LESSER {: RESULT=new RelopLesser(); :}
+		|
+		(RelopLesserEqual) LESSER_EQUAL {: RESULT=new RelopLesserEqual(); :}
+		;
+		
+		
+Addop ::= (AddopPlus) PLUS {: RESULT=new AddopPlus(); :}
+		|
+		(AddopMinus) MINUS {: RESULT=new AddopMinus(); :}
+		;
+		
+		
+Mulop ::= (MulopMul) MUL {: RESULT=new MulopMul(); :}
+		|
+		(MulopDiv) DIV {: RESULT=new MulopDiv(); :}
+		|
+		(MulopPerctentage) PERCENTAGE {: RESULT=new MulopPerctentage(); :}
+		;
+
+	
